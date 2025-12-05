@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>函数绘图器 - 函数对比</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.7.0/math.js"></script>
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        /* 页面导航 */
+        .page-nav {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        
+        .page-btn {
+            padding: 10px 20px;
+            background-color: #e3f2fd;
+            color: #1565c0;
+            border: 2px solid #bbdefb;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        .page-btn.active {
+            background-color: #1565c0;
+            color: white;
+            border-color: #1565c0;
+        }
+        
+        .page-btn:hover {
+            background-color: #bbdefb;
+        }
+        
+        /* 页面内容 */
+        .page-content {
+            display: none;
+        }
+        
+        .page-content.active {
+            display: block;
+        }
+        
+        /* 修改.container为flex布局 */
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            margin-top: 20px;
+            display: flex;
+            gap: 30px;
+        }
+        
+        /* 左侧示例库容器 */
+        .example-sidebar {
+            flex: 0 0 280px;
+            position: sticky;
+            top: 20px;
+            height: fit-content;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        /* 右侧内容容器 */
+        .content-main {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        /* 函数示例样式 */
+        .function-examples {
+            margin-bottom: 0;
+            background-color: #f1f8ff;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #d1e7ff;
+            height: 100%;
+        }
+        
+        /* 示例网格布局 */
+        .examples-grid {
+            display: grid;
+            grid-template-columns: repeat(1, 1fr);
+            gap: 10px;
+        }
+        
+        /* 示例按钮样式 */
+        .example-btn {
+            background-color: #e3f2fd;
+            color: #1565c0;
+            border: 1px solid #bbdefb;
+            padding: 10px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+            text-align: left;
+            width: 100%;
+            white-space: normal;
+            overflow: visible;
+            text-overflow: unset;
+            line-height: 1.4;
+        }
+        
+        .example-btn:hover {
+            background-color: #bbdefb;
+        }
+        
+        /* 对比页面特定样式 */
+        .function-compare-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+        }
+        
+        .function-color-indicator {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .color-dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        
+        .compare-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+        
+        @media (max-width: 768px) {
+            .compare-inputs {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .function-input-card {
+            background-color: #f9f9f9;
+            border-radius: 10px;
+            padding: 20px;
+            border: 2px solid #eaeaea;
+            transition: border-color 0.3s;
+        }
+        
+        .function-input-card.active {
+            border-color: #3498db;
+        }
+        
+        .function-input-card.function1 {
+            border-color: rgba(75, 192, 192, 0.5);
+        }
+        
+        .function-input-card.function2 {
+            border-color: rgba(255, 99, 132, 0.5);
+        }
+        
+        .function-input-card h3 {
+            margin-top: 0;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .function-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .function-input-group {
+            margin-bottom: 15px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+        }
+        
+        .function-examples h3 {
+            margin-top: 0;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #bbdefb;
+            text-align: center;
+        }
+        
+        .category-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #1565c0;
+            margin-bottom: 10px;
+            padding-left: 8px;
+            border-left: 4px solid #1565c0;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #34495e;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus, select:focus {
+            border-color: #3498db;
+            outline: none;
+        }
+        
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            background-color: #2980b9;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin-bottom: 30px;
+        }
+        
+        .error-message {
+            color: #e74c3c;
+            margin-top: 5px;
+            font-size: 14px;
+            display: none;
+        }
+        
+        .result-summary {
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 30px;
+            border-left: 5px solid #3498db;
+        }
+        
+        .result-summary h3 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        
+        .result-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-top: 15px;
+        }
+        
+        .stat-item {
+            flex: 1;
+            min-width: 150px;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #3498db;
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            color: #7f8c8d;
+            margin-top: 5px;
+        }
+        
+        .coordinate-preview {
+            margin-top: 15px;
+            font-size: 14px;
+            color: #555;
+        }
+        
+        .dynamic-inputs-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .dynamic-input-group {
+            flex: 1;
+            min-width: 200px;
+        }
+        
+        .dynamic-inputs-header {
+            width: 100%;
+            margin-bottom: 10px;
+            color: #2c3e50;
+            font-weight: 600;
+            font-size: 16px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #eee;
+        }
+        
+        .compare-actions {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .compare-btn {
+            background-color: #9b59b6;
+        }
+        
+        .compare-btn:hover {
+            background-color: #8e44ad;
+        }
+        
+        .intersection-points {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #e8f5e9;
+            border-radius: 8px;
+            border-left: 4px solid #4caf50;
+        }
+        
+        .intersection-points h4 {
+            margin-top: 0;
+            color: #2e7d32;
+        }
+        
+        .intersection-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .intersection-item {
+            background-color: white;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #c8e6c9;
+        }
+        
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+                gap: 20px;
+            }
+            
+            .example-sidebar {
+                flex: none;
+                width: 100%;
+                position: static;
+                max-height: none;
+            }
+            
+            .examples-grid {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .examples-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .chart-container {
+                height: 300px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .examples-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .compare-actions {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>交互式函数绘图器</h1>
+    <p class="subtitle">输入x值或函数表达式，查看对应的y值和图表</p>
+    
+    <!-- 页面导航 -->
+    <div class="page-nav">
+        <button class="page-btn" data-page="1">单函数绘图</button>
+        <button class="page-btn active" data-page="2">函数对比</button>
+    </div>
+     <div id="page1" class="page-content active">
+    <div class="container">
+        <!-- 左侧示例库 -->
+        <div class="example-sidebar">
+            <div class="function-examples">
+                <h3>函数示例库（点击试用）</h3>
+                
+                <div class="example-category">
+                    <div class="category-title">基础函数</div>
+                    <div class="examples-grid">
+                        <button class="example-btn" data-expr="x^2">x² 二次函数</button>
+                        <button class="example-btn" data-expr="x^3 - 3*x">x³-3x 三次函数</button>
+                        <button class="example-btn" data-expr="2*x + 1">2x+1 一次函数</button>
+                        <button class="example-btn" data-expr="1/x">1/x 反比例</button>
+                        <button class="example-btn" data-expr="sqrt(x)">√x 平方根</button>
+                        <button class="example-btn" data-expr="abs(x)">|x| 绝对值</button>
+                    </div>
+                </div>
+                
+                <div class="example-category">
+                    <div class="category-title">三角函数</div>
+                    <div class="examples-grid">
+                        <button class="example-btn" data-expr="sin(x)">sin(x) 正弦</button>
+                        <button class="example-btn" data-expr="cos(x)">cos(x) 余弦</button>
+                        <button class="example-btn" data-expr="tan(x)">tan(x) 正切</button>
+                        <button class="example-btn" data-expr="sin(x)+cos(x)">sin+cos 组合</button>
+                    </div>
+                </div>
+                
+                <div class="example-category">
+                    <div class="category-title">自然对数/指数</div>
+                    <div class="examples-grid">
+                        <button class="example-btn" data-expr="log(x)">ln(x) 自然对数</button>
+                        <button class="example-btn" data-expr="exp(x)">e^x 自然指数</button>
+                        <button class="example-btn" data-expr="log(x)+exp(x)">ln+e^x 组合</button>
+                    </div>
+                </div>
+                
+                <div class="example-category">
+                    <div class="category-title">自定义对数函数</div>
+                    <div class="examples-grid">
+                        <button class="example-btn" data-expr="logb(x)">log_b(x) 单对数</button>
+                        <button class="example-btn" data-expr="logb(x)+logb(x+1)">log_b组合</button>
+                        <button class="example-btn" data-expr="logb(x^2)">log_b(x²) 平方对数</button>
+                    </div>
+                </div>
+                
+                <div class="example-category">
+                    <div class="category-title">自定义指数函数</div>
+                    <div class="examples-grid">
+                        <button class="example-btn" data-expr="expb(x)">b^x 单指数</button>
+                        <button class="example-btn" data-expr="expb(x)+expb(2*x)">b^x+b^(2x) 组合</button>
+                        <button class="example-btn" data-expr="expb(-x)">b^(-x) 负指数</button>
+                    </div>
+                </div>
+                
+                <div class="example-category">
+                    <div class="category-title">对数+指数混合函数</div>
+                    <div class="examples-grid">
+                        <button class="example-btn" data-expr="logb(x)+expb(x)">log_b+b^x 混合</button>
+                        <button class="example-btn" data-expr="logb(x)*expb(x)">log_b×b^x 乘积</button>
+                        <button class="example-btn" data-expr="logb(x^2)+expb(3*x)">复杂混合</button>
+                    </div>
+                </div>
+            </div> <!-- 闭合 .function-examples -->
+        </div> <!-- 闭合 .example-sidebar -->
+        
+        <!-- 右侧主要内容 -->
+        <div class="content-main">
+            <!-- 输入区域 -->
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="hanshu">函数表达式 (用 x 作变量)</label>
+                    <input type="text" id="hanshu" value="x">
+                    <div class="error-message" id="cuowu"></div>
+                </div>
+                
+                <div class="input-group">
+                    <label for="xZhi">输入x值 (多个用逗号分隔)</label>
+                    <input type="text" id="xZhi" value="">
+                </div>
+                
+                <div class="input-group">
+                    <label for="fanWeiQi">x范围 (起始)</label>
+                    <input type="number" id="fanWeiQi" value="-50" step="1">
+                </div>
+                
+                <div class="input-group">
+                    <label for="fanWeiZhong">x范围 (结束)</label>
+                    <input type="number" id="fanWeiZhong" value="50" step="1">
+                </div>
+                
+                <button id="jisuanBtn">计算并绘制图表</button>
+            </div>
+            
+            <!-- 动态输入框容器 -->
+            <div id="dongtaiShuru"></div>
+            
+            <div class="chart-container">
+                <canvas id="tubiao"></canvas>
+            </div>
+            
+            <div class="result-summary" id="jieguo">
+                <!-- 这里将动态显示计算结果摘要 -->
+            </div>
+        </div> <!-- 闭合 .content-main -->
+    </div> <!-- 闭合 .container -->
+    </div>
+    <!-- 函数对比页面 -->
+    <div id="page2" class="page-content">
+        <div class="container">
+            <!-- 左侧示例库 -->
+            <div class="example-sidebar">
+                <div class="function-examples">
+                    <h3>函数示例库（点击试用）</h3>
+                    
+                    <div class="example-category">
+                        <div class="category-title">对比函数对</div>
+                        <div class="examples-grid">
+                            <button class="example-btn compare-example" data-expr1="x^2" data-expr2="x">x² vs x</button>
+                            <button class="example-btn compare-example" data-expr1="sin(x)" data-expr2="cos(x)">sin(x) vs cos(x)</button>
+                            <button class="example-btn compare-example" data-expr1="log(x)" data-expr2="exp(x)">ln(x) vs e^x</button>
+                            <button class="example-btn compare-example" data-expr1="x^2" data-expr2="sqrt(x)">x² vs √x</button>
+                            <button class="example-btn compare-example" data-expr1="2*x+1" data-expr2="-x+5">2x+1 vs -x+5</button>
+                            <button class="example-btn compare-example" data-expr1="x^3" data-expr2="3*x^2">x³ vs 3x²</button>
+                        </div>
+                    </div>
+                    
+                    <div class="example-category">
+                        <div class="category-title">基础函数</div>
+                        <div class="examples-grid">
+                            <button class="example-btn" data-expr="x^2">x² 二次函数</button>
+                            <button class="example-btn" data-expr="x^3 - 3*x">x³-3x 三次函数</button>
+                            <button class="example-btn" data-expr="2*x + 1">2x+1 一次函数</button>
+                            <button class="example-btn" data-expr="1/x">1/x 反比例</button>
+                            <button class="example-btn" data-expr="sqrt(x)">√x 平方根</button>
+                            <button class="example-btn" data-expr="abs(x)">|x| 绝对值</button>
+                        </div>
+                    </div>
+                    
+                    <div class="example-category">
+                        <div class="category-title">三角函数</div>
+                        <div class="examples-grid">
+                            <button class="example-btn" data-expr="sin(x)">sin(x) 正弦</button>
+                            <button class="example-btn" data-expr="cos(x)">cos(x) 余弦</button>
+                            <button class="example-btn" data-expr="tan(x)">tan(x) 正切</button>
+                            <button class="example-btn" data-expr="sin(x)+cos(x)">sin+cos 组合</button>
+                        </div>
+                    </div>
+                    
+                    <div class="example-category">
+                        <div class="category-title">自然对数/指数</div>
+                        <div class="examples-grid">
+                            <button class="example-btn" data-expr="log(x)">ln(x) 自然对数</button>
+                            <button class="example-btn" data-expr="exp(x)">e^x 自然指数</button>
+                            <button class="example-btn" data-expr="log(x)+exp(x)">ln+e^x 组合</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧主要内容 -->
+            <div class="content-main">
+                <!-- 函数颜色指示器 -->
+                <div class="function-compare-header">
+                    <h3>函数对比</h3>
+                    <div class="function-color-indicator">
+                        <div>
+                            <span class="color-dot" style="background-color: rgba(75, 192, 192, 1)"></span>
+                            <span>函数1</span>
+                        </div>
+                        <div>
+                            <span class="color-dot" style="background-color: rgba(255, 99, 132, 1)"></span>
+                            <span>函数2</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 对比输入区域 -->
+                <div class="compare-inputs">
+                    <!-- 函数1输入区域 -->
+                    <div class="function-input-card function1">
+                        <h3>
+                            <span class="function-label">
+                                <span class="color-dot" style="background-color: rgba(75, 192, 192, 1)"></span>
+                                <span>函数1</span>
+                            </span>
+                        </h3>
+                        <div class="function-input-group">
+                            <label for="hanshu1">函数表达式 (用 x 作变量)</label>
+                            <input type="text" id="hanshu1" value="x^2">
+                            <div class="error-message" id="cuowu1"></div>
+                        </div>
+                        <div class="function-input-group">
+                            <label for="xZhi1">输入x值 (多个用逗号分隔)</label>
+                            <input type="text" id="xZhi1" value="">
+                        </div>
+                        <div id="dongtaiShuru1"></div>
+                    </div>
+                    
+                    <!-- 函数2输入区域 -->
+                    <div class="function-input-card function2">
+                        <h3>
+                            <span class="function-label">
+                                <span class="color-dot" style="background-color: rgba(255, 99, 132, 1)"></span>
+                                <span>函数2</span>
+                            </span>
+                        </h3>
+                        <div class="function-input-group">
+                            <label for="hanshu2">函数表达式 (用 x 作变量)</label>
+                            <input type="text" id="hanshu2" value="x">
+                            <div class="error-message" id="cuowu2"></div>
+                        </div>
+                        <div class="function-input-group">
+                            <label for="xZhi2">输入x值 (多个用逗号分隔)</label>
+                            <input type="text" id="xZhi2" value="">
+                        </div>
+                        <div id="dongtaiShuru2"></div>
+                    </div>
+                </div>
+                
+                <!-- 范围设置和操作按钮 -->
+                <div class="input-section">
+                    <div class="input-group">
+                        <label for="fanWeiQi">x范围 (起始)</label>
+                        <input type="number" id="fanWeiQi" value="-5" step="0.5">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="fanWeiZhong">x范围 (结束)</label>
+                        <input type="number" id="fanWeiZhong" value="5" step="0.5">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="buChang">计算步长</label>
+                        <select id="buChang">
+                            <option value="50">粗略 (50点)</option>
+                            <option value="100" selected>正常 (100点)</option>
+                            <option value="200">精细 (200点)</option>
+                        </select>
+                    </div>
+                    
+                    <button id="jisuanBtn">计算并绘制图表</button>
+                </div>
+                
+                <!-- 图表容器 -->
+                <div class="chart-container">
+                    <canvas id="tubiao"></canvas>
+                </div>
+                
+                <!-- 对比结果摘要 -->
+                <div class="result-summary" id="jieguo">
+                    <!-- 这里将动态显示对比结果摘要 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM元素引用
+        const hanshu1 = document.getElementById('hanshu1');
+        const hanshu2 = document.getElementById('hanshu2');
+        const xZhi1 = document.getElementById('xZhi1');
+        const xZhi2 = document.getElementById('xZhi2');
+        const fanWeiQi = document.getElementById('fanWeiQi');
+        const fanWeiZhong = document.getElementById('fanWeiZhong');
+        const buChang = document.getElementById('buChang');
+        const jisuanBtn = document.getElementById('jisuanBtn');
+        const cuowu1 = document.getElementById('cuowu1');
+        const cuowu2 = document.getElementById('cuowu2');
+        const jieguo = document.getElementById('jieguo');
+        const dongtaiShuru1 = document.getElementById('dongtaiShuru1');
+        const dongtaiShuru2 = document.getElementById('dongtaiShuru2');
+        const tubiao = document.getElementById('tubiao');
+        
+        // 存储底数值
+        const duishuDishu1 = {};
+        const zhishuDishu1 = {};
+        const duishuDishu2 = {};
+        const zhishuDishu2 = {};
+        
+        // 页面切换功能
+        document.querySelectorAll('.page-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        // 移除所有按钮的active类
+        document.querySelectorAll('.page-btn').forEach(b => {
+            b.classList.remove('active');
+        });
+        
+        // 给当前按钮添加active类
+        this.classList.add('active');
+        
+        // 获取目标页面
+        const pageId = this.getAttribute('data-page');
+        
+        // 隐藏所有页面
+        document.querySelectorAll('.page-content').forEach(page => {
+            page.classList.remove('active');
+        });
+        
+        // 显示目标页面
+        document.getElementById(`page${pageId}`).classList.add('active');
+        
+        // 根据页面ID调用相应的计算函数
+        if (pageId === '1') {
+            jisuanDanHanshuPage1(); // 调用页面1的计算函数
+        } else if (pageId === '2') {
+            jisuanHanshu(); // 调用页面2的计算函数
+        }
+    });
+});
+        
+        // 初始化图表
+        const ctx = tubiao.getContext('2d');
+        let hanshuTubiao = new Chart(ctx, {
+            type: 'line',
+            data: {
+                datasets: [
+                    {
+                        label: '函数1',
+                        data: [],
+                        borderColor: 'rgba(75, 192, 192, 1)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        pointHoverRadius: 6
+                    },
+                    {
+                        label: '函数2',
+                        data: [],
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        pointHoverRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        type: 'linear',
+                        position: 'bottom',
+                        title: {
+                            display: true,
+                            text: 'x轴',
+                            font: {
+                                size: 14,
+                                weight: 'bold'
+                            }
+                        },
+                        grid: {
+                            color: function(context) {
+                                if (context.tick.value === 0) {
+                                    return 'rgba(0, 0, 0, 0.8)';
+                                }
+                                return 'rgba(0, 0, 0, 0.1)';
+                            },
+                            lineWidth: function(context) {
+                                if (context.tick.value === 0) {
+                                    return 2;
+                                }
+                                return 1;
+                            }
+                        },
+                        ticks: {
+                            callback: function(value) {
+                                if (value === 0) return '0';
+                                if (Math.abs(value) === 1) return value > 0 ? '1' : '-1';
+                                if (Math.abs(value) === 2) return value > 0 ? '2' : '-2';
+                                if (Math.abs(value) === 3) return value > 0 ? '3' : '-3';
+                                if (Math.abs(value) === 4) return value > 0 ? '4' : '-4';
+                                if (Math.abs(value) === 5) return value > 0 ? '5' : '-5';
+                                return '';
+                            },
+                            autoSkip: true,
+                            maxTicksLimit: 15
+                        },
+                        beginAtZero: false
+                    },
+                    y: {
+                        type: 'linear',
+                        position: 'left',
+                        title: {
+                            display: true,
+                            text: 'y轴',
+                            font: {
+                                size: 14,
+                                weight: 'bold'
+                            }
+                        },
+                        grid: {
+                            color: function(context) {
+                                if (context.tick.value === 0) {
+                                    return 'rgba(0, 0, 0, 0.8)';
+                                }
+                                return 'rgba(0, 0, 0, 0.1)';
+                            },
+                            lineWidth: function(context) {
+                                if (context.tick.value === 0) {
+                                    return 2;
+                                }
+                                return 1;
+                            }
+                        },
+                        ticks: {
+                            callback: function(value) {
+                                if (value === 0) return '0';
+                                if (Math.abs(value) === 5) return value > 0 ? '5' : '-5';
+                                if (Math.abs(value) === 10) return value > 0 ? '10' : '-10';
+                                if (Math.abs(value) === 15) return value > 0 ? '15' : '-15';
+                                if (Math.abs(value) === 20) return value > 0 ? '20' : '-20';
+                                if (Math.abs(value) === 25) return value > 0 ? '25' : '-25';
+                                return '';
+                            },
+                            autoSkip: true,
+                            maxTicksLimit: 10
+                        },
+                        beginAtZero: false
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        labels: {
+                            font: {
+                                size: 14
+                            }
+                        }
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                        callbacks: {
+                            label: function(context) {
+                                return `${context.dataset.label}: (${context.parsed.x.toFixed(2)}, ${context.parsed.y.toFixed(2)})`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        // 检测函数表达式中的对数函数数量
+        function jianchaDuishu(expr) {
+            const muban = /logb\(/gi;
+            const pipei = expr.match(muban);
+            return pipei ? pipei.length : 0;
+        }
+        
+        // 检测函数表达式中的指数函数数量
+        function jianchaZhishu(expr) {
+            const muban = /expb\(/gi;
+            const pipei = expr.match(muban);
+            return pipei ? pipei.length : 0;
+        }
+        
+        // 生成动态输入框
+        function shengchengShuru(duishuShu, zhishuShu, container, duishuDishuObj, zhishuDishuObj) {
+            container.innerHTML = '';
+            
+            if (duishuShu === 0 && zhishuShu === 0) {
+                container.style.display = 'none';
+                return;
+            }
+            
+            container.style.display = 'block';
+            
+            let html = '';
+            
+            // 生成对数底数输入框
+            if (duishuShu > 0) {
+                html += '<div class="dynamic-inputs-header">对数函数底数设置</div>';
+                html += '<div class="dynamic-inputs-container">';
+                for (let i = 1; i <= duishuShu; i++) {
+                    const jiuZhi = duishuDishuObj[i] || 2;
+                    const inputId = `${container.id}_duishu${i}`;
+                    html += `
+                        <div class="dynamic-input-group">
+                            <label for="${inputId}">对数底数 ${i} (b>0且≠1)</label>
+                            <input type="number" id="${inputId}" class="duishu-shuru" 
+                                   value="${jiuZhi}" step="0.1" min="0.1" max="10" data-xuhao="${i}" data-container="${container.id}">
+                        </div>
+                    `;
+                }
+                html += '</div>';
+            }
+            
+            // 生成指数底数输入框
+            if (zhishuShu > 0) {
+                html += '<div class="dynamic-inputs-header" style="margin-top: 15px;">指数函数底数设置</div>';
+                html += '<div class="dynamic-inputs-container">';
+                for (let i = 1; i <= zhishuShu; i++) {
+                    const jiuZhi = zhishuDishuObj[i] || 2;
+                    const inputId = `${container.id}_zhishu${i}`;
+                    html += `
+                        <div class="dynamic-input-group">
+                            <label for="${inputId}">指数底数 ${i} (b>0)</label>
+                            <input type="number" id="${inputId}" class="zhishu-shuru" 
+                                   value="${jiuZhi}" step="0.1" min="0.1" max="10" data-xuhao="${i}" data-container="${container.id}">
+                        </div>
+                    `;
+                }
+                html += '</div>';
+            }
+            
+            container.innerHTML = html;
+            
+            // 为对数底数输入框添加事件监听
+            container.querySelectorAll('.duishu-shuru').forEach(shuru => {
+                shuru.addEventListener('change', function() {
+                    const xuhao = this.getAttribute('data-xuhao');
+                    const containerId = this.getAttribute('data-container');
+                    const zhi = parseFloat(this.value);
+                    
+                    // 确定是哪个函数的输入框
+                    let errorElement, dishuiObj;
+                    if (containerId === 'dongtaiShuru1') {
+                        errorElement = cuowu1;
+                        dishuiObj = duishuDishu1;
+                    } else {
+                        errorElement = cuowu2;
+                        dishuiObj = duishuDishu2;
+                    }
+                    
+                    if (zhi <= 0 || zhi === 1) {
+                        errorElement.textContent = `对数底数 ${xuhao} 必须大于0且不等于1`;
+                        errorElement.style.display = 'block';
+                        this.focus();
+                        return;
+                    }
+                    
+                    dishuiObj[xuhao] = zhi;
+                    errorElement.style.display = 'none';
+                    jisuanHanshu();
+                });
+            });
+            
+            // 为指数底数输入框添加事件监听
+            container.querySelectorAll('.zhishu-shuru').forEach(shuru => {
+                shuru.addEventListener('change', function() {
+                    const xuhao = this.getAttribute('data-xuhao');
+                    const containerId = this.getAttribute('data-container');
+                    const zhi = parseFloat(this.value);
+                    
+                    // 确定是哪个函数的输入框
+                    let errorElement, dishuiObj;
+                    if (containerId === 'dongtaiShuru1') {
+                        errorElement = cuowu1;
+                        dishuiObj = zhishuDishu1;
+                    } else {
+                        errorElement = cuowu2;
+                        dishuiObj = zhishuDishu2;
+                    }
+                    
+                    if (zhi <= 0) {
+                        errorElement.textContent = `指数底数 ${xuhao} 必须大于0`;
+                        errorElement.style.display = 'block';
+                        this.focus();
+                        return;
+                    }
+                    
+                    dishuiObj[xuhao] = zhi;
+                    errorElement.style.display = 'none';
+                    jisuanHanshu();
+                });
+            });
+            
+            // 确保有默认值
+            for (let i = 1; i <= duishuShu; i++) {
+                if (!duishuDishuObj[i]) {
+                    duishuDishuObj[i] = 2;
+                }
+            }
+            
+            for (let i = 1; i <= zhishuShu; i++) {
+                if (!zhishuDishuObj[i]) {
+                    zhishuDishuObj[i] = 2;
+                }
+            }
+        }
+        
+        // 处理自定义函数
+        function chuliHanshu(biaoda, duishuDishuObj, zhishuDishuObj) {
+            let jieguo = biaoda;
+            
+            // 替换所有的logb(...)为对应的底数对数
+            let duishuShu = 1;
+            jieguo = jieguo.replace(/logb\(/g, function(pipei) {
+                const dishu = duishuDishuObj[duishuShu] || 2;
+                duishuShu++;
+                return `log(` + dishu + `, `;
+            });
+            
+            // 替换所有的expb(...)为对应的底数指数
+            let zhishuShu = 1;
+            jieguo = jieguo.replace(/expb\(/g, function(pipei) {
+                const dishu = zhishuDishuObj[zhishuShu] || 2;
+                zhishuShu++;
+                return `(` + dishu + `)^(`;
+            });
+            
+            return jieguo;
+        }
+        
+        // 计算函数值
+        function jisuanDanHanshu(biaoda, xShuru, duishuDishuObj, zhishuDishuObj, errorElement) {
+            const qi = parseFloat(fanWeiQi.value);
+            const zhong = parseFloat(fanWeiZhong.value);
+            const dianShu = parseInt(buChang.value);
+            
+            // 验证对数底数
+            const duishuShu = jianchaDuishu(biaoda);
+            for (let i = 1; i <= duishuShu; i++) {
+                const dishu = duishuDishuObj[i] || 2;
+                if (dishu <= 0 || dishu === 1) {
+                    errorElement.textContent = `对数底数 ${i} 必须大于0且不等于1`;
+                    errorElement.style.display = 'block';
+                    return null;
+                }
+            }
+            
+            // 验证指数底数
+            const zhishuShu = jianchaZhishu(biaoda);
+            for (let i = 1; i <= zhishuShu; i++) {
+                const dishu = zhishuDishuObj[i] || 2;
+                if (dishu <= 0) {
+                    errorElement.textContent = `指数底数 ${i} 必须大于0`;
+                    errorElement.style.display = 'block';
+                    return null;
+                }
+            }
+            
+            // 处理自定义函数
+            let chuliBiaoda = chuliHanshu(biaoda, duishuDishuObj, zhishuDishuObj);
+            
+            // 验证函数表达式
+            try {
+                const shiyan = math.compile(chuliBiaoda);
+                shiyan.evaluate({x: 1});
+                errorElement.style.display = 'none';
+            } catch (error) {
+                errorElement.textContent = `表达式错误: ${error.message}`;
+                errorElement.style.display = 'block';
+                return null;
+            }
+            
+            let xLie = [];
+            let dianWei = [];
+            
+            if (xShuru && xShuru.trim() !== '') {
+                const xFen = xShuru.split(',').map(val => val.trim()).filter(val => val !== '');
+                xLie = xFen.map(val => parseFloat(val));
+            } else {
+                const bu = (zhong - qi) / (dianShu - 1);
+                for (let i = 0; i < dianShu; i++) {
+                    xLie.push(qi + i * bu);
+                }
+            }
+            
+            try {
+                const biaodaObj = math.compile(chuliBiaoda);
+                let youxiaoDian = 0;
+                let zuiXiaoY = Infinity;
+                let zuiDaY = -Infinity;
+                let yZong = 0;
+                
+                xLie.forEach((x) => {
+                    try {
+                        const y = biaodaObj.evaluate({x: x});
+                        
+                        if (!isNaN(y) && isFinite(y)) {
+                            dianWei.push({x: x, y: y});
+                            youxiaoDian++;
+                            
+                            zuiXiaoY = Math.min(zuiXiaoY, y);
+                            zuiDaY = Math.max(zuiDaY, y);
+                            yZong += y;
+                        }
+                    } catch (error) {
+                        // 忽略计算错误的点
+                    }
+                });
+                
+                return {
+                    dianWei: dianWei,
+                    youxiaoDian: youxiaoDian,
+                    zuiXiaoY: zuiXiaoY,
+                    zuiDaY: zuiDaY,
+                    pingjunY: youxiaoDian > 0 ? yZong / youxiaoDian : 0,
+                    yuanBiaoda: biaoda,
+                    xLie: xLie
+                };
+                
+            } catch (error) {
+                errorElement.textContent = `计算错误: ${error.message}`;
+                errorElement.style.display = 'block';
+                return null;
+            }
+        }
+        
+        // 查找交点
+        function zhaojiaoDian(dianWei1, dianWei2) {
+            const jiaoDian = [];
+            
+            // 创建一个映射，将x值映射到对应的y值
+            const yMap1 = new Map();
+            const yMap2 = new Map();
+            
+            dianWei1.forEach(dian => {
+                yMap1.set(dian.x, dian.y);
+            });
+            
+            dianWei2.forEach(dian => {
+                yMap2.set(dian.x, dian.y);
+            });
+            
+            // 检查共同的x点
+            yMap1.forEach((y1, x) => {
+                if (yMap2.has(x)) {
+                    const y2 = yMap2.get(x);
+                    const cha = Math.abs(y1 - y2);
+                    
+                    // 如果y值接近，则认为有交点
+                    if (cha < 0.1) {
+                        jiaoDian.push({
+                            x: x,
+                            y: (y1 + y2) / 2,
+                            cha: cha
+                        });
+                    }
+                }
+            });
+            
+            return jiaoDian;
+        }
+        
+        // 主计算函数
+        function jisuanHanshu() {
+            // 检测函数数量并生成对应输入框
+            const duishuShu1 = jianchaDuishu(hanshu1.value);
+            const zhishuShu1 = jianchaZhishu(hanshu1.value);
+            shengchengShuru(duishuShu1, zhishuShu1, dongtaiShuru1, duishuDishu1, zhishuDishu1);
+            
+            const duishuShu2 = jianchaDuishu(hanshu2.value);
+            const zhishuShu2 = jianchaZhishu(hanshu2.value);
+            shengchengShuru(duishuShu2, zhishuShu2, dongtaiShuru2, duishuDishu2, zhishuDishu2);
+            
+            // 计算两个函数
+            const jieguo1 = jisuanDanHanshu(
+                hanshu1.value, 
+                xZhi1.value, 
+                duishuDishu1, 
+                zhishuDishu1, 
+                cuowu1
+            );
+            
+            const jieguo2 = jisuanDanHanshu(
+                hanshu2.value, 
+                xZhi2.value, 
+                duishuDishu2, 
+                zhishuDishu2, 
+                cuowu2
+            );
+            
+            if (!jieguo1 || !jieguo2) {
+                return;
+            }
+            
+            // 更新图表
+            hanshuTubiao.data.datasets[0].data = jieguo1.dianWei;
+            hanshuTubiao.data.datasets[1].data = jieguo2.dianWei;
+            
+            // 设置函数标签
+            let biaoda1 = jieguo1.yuanBiaoda;
+            let biaoda2 = jieguo2.yuanBiaoda;
+            
+            // 美化显示
+            if (biaoda1.includes('log(x)')) {
+                biaoda1 = biaoda1.replace('log(x)', 'ln(x)');
+            }
+            if (biaoda2.includes('log(x)')) {
+                biaoda2 = biaoda2.replace('log(x)', 'ln(x)');
+            }
+            
+            if (biaoda1.includes('exp(x)')) {
+                biaoda1 = biaoda1.replace('exp(x)', 'e^x');
+            }
+            if (biaoda2.includes('exp(x)')) {
+                biaoda2 = biaoda2.replace('exp(x)', 'e^x');
+            }
+            
+            hanshuTubiao.data.datasets[0].label = `函数1: y = ${biaoda1}`;
+            hanshuTubiao.data.datasets[1].label = `函数2: y = ${biaoda2}`;
+            
+            // 查找交点
+            const jiaoDian = zhaojiaoDian(jieguo1.dianWei, jieguo2.dianWei);
+            
+            // 更新图表范围
+            const zuiXiaoY = Math.min(jieguo1.zuiXiaoY, jieguo2.zuiXiaoY);
+            const zuiDaY = Math.max(jieguo1.zuiDaY, jieguo2.zuiDaY);
+            const qi = parseFloat(fanWeiQi.value);
+            const zhong = parseFloat(fanWeiZhong.value);
+            
+            const xYu = Math.max(Math.abs(zhong - qi) * 0.1, 0.5);
+            const yYu = Math.max(Math.abs(zuiDaY - zuiXiaoY) * 0.1, 0.5);
+            
+            const xZuiXiao = Math.min(qi, 0) - xYu;
+            const xZuiDa = Math.max(zhong, 0) + xYu;
+            const yZuiXiao = Math.min(zuiXiaoY, 0) - yYu;
+            const yZuiDa = Math.max(zuiDaY, 0) + yYu;
+            
+            hanshuTubiao.options.scales.x.min = xZuiXiao;
+            hanshuTubiao.options.scales.x.max = xZuiDa;
+            hanshuTubiao.options.scales.y.min = yZuiXiao;
+            hanshuTubiao.options.scales.y.max = yZuiDa;
+            
+            hanshuTubiao.update();
+            
+            // 更新结果摘要
+            gengxinJieguo(jieguo1, jieguo2, jiaoDian, biaoda1, biaoda2);
+        }
+        
+        // 更新结果摘要
+        function gengxinJieguo(jieguo1, jieguo2, jiaoDian, biaoda1, biaoda2) {
+            const yCha = Math.abs(jieguo1.pingjunY - jieguo2.pingjunY);
+            const yBi = jieguo1.pingjunY !== 0 ? (jieguo2.pingjunY / jieguo1.pingjunY).toFixed(2) : "∞";
+            
+            let jiaoDianHTML = '';
+            if (jiaoDian.length > 0) {
+                jiaoDianHTML = `
+                    <div class="intersection-points">
+                        <h4>交点 (近似值，共${jiaoDian.length}个)</h4>
+                        <div class="intersection-list">
+                `;
+                
+                jiaoDian.slice(0, 10).forEach((dian, index) => {
+                    jiaoDianHTML += `
+                        <div class="intersection-item">
+                            交点 ${index + 1}: (${dian.x.toFixed(2)}, ${dian.y.toFixed(2)})
+                        </div>
+                    `;
+                });
+                
+                if (jiaoDian.length > 10) {
+                    jiaoDianHTML += `
+                        <div class="intersection-item">
+                            还有 ${jiaoDian.length - 10} 个交点...
+                        </div>
+                    `;
+                }
+                
+                jiaoDianHTML += `
+                        </div>
+                    </div>
+                `;
+            } else {
+                jiaoDianHTML = `
+                    <div class="intersection-points">
+                        <h4>无交点</h4>
+                        <p>在指定范围内，两个函数没有交点</p>
+                    </div>
+                `;
+            }
+            
+            jieguo.innerHTML = `
+                <h3>对比结果摘要</h3>
+                <div class="result-stats">
+                    <div class="stat-item">
+                        <div class="stat-value">${jieguo1.youxiaoDian}</div>
+                        <div class="stat-label">函数1有效点数</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">${jieguo2.youxiaoDian}</div>
+                        <div class="stat-label">函数2有效点数</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">${yCha.toFixed(4)}</div>
+                        <div class="stat-label">y平均值之差</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">${jiaoDian.length}</div>
+                        <div class="stat-label">交点数量</div>
+                    </div>
+                </div>
+                <div class="coordinate-preview">
+                    <p><strong>函数1:</strong> y = ${biaoda1}</p>
+                    <p><strong>函数2:</strong> y = ${biaoda2}</p>
+                    <p>函数1平均值: ${jieguo1.pingjunY.toFixed(4)}，函数2平均值: ${jieguo2.pingjunY.toFixed(4)}，比值: ${yBi}</p>
+                </div>
+                ${jiaoDianHTML}
+            `;
+        }
+        
+        // 为示例按钮添加事件监听器
+        document.querySelectorAll('.example-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                // 检查是否为对比示例
+                if (this.classList.contains('compare-example')) {
+                    const expr1 = this.getAttribute('data-expr1');
+                    const expr2 = this.getAttribute('data-expr2');
+                    hanshu1.value = expr1;
+                    hanshu2.value = expr2;
+                } else {
+                    const expr = this.getAttribute('data-expr');
+                    hanshu1.value = expr;
+                }
+                jisuanHanshu();
+            });
+        });
+        
+        // 为计算按钮添加事件监听器
+        jisuanBtn.addEventListener('click', jisuanHanshu);
+        
+        // 初始计算
+        jisuanHanshu();
+        
+        // 添加键盘支持：按Enter键计算
+        [hanshu1, hanshu2, xZhi1, xZhi2, fanWeiQi, fanWeiZhong].forEach(input => {
+            input.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    jisuanHanshu();
+                }
+            });
+        });
+        
+        // 当函数表达式变化时检测函数数量
+        hanshu1.addEventListener('input', function() {
+            const duishuShu = jianchaDuishu(this.value);
+            const zhishuShu = jianchaZhishu(this.value);
+            shengchengShuru(duishuShu, zhishuShu, dongtaiShuru1, duishuDishu1, zhishuDishu1);
+        });
+        
+        hanshu2.addEventListener('input', function() {
+            const duishuShu = jianchaDuishu(this.value);
+            const zhishuShu = jianchaZhishu(this.value);
+            shengchengShuru(duishuShu, zhishuShu, dongtaiShuru2, duishuDishu2, zhishuDishu2);
+        });
+    </script>
+</body>
+</html>
